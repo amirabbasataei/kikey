@@ -1,0 +1,8 @@
+# Opens the apps on this computer:
+#   docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  web:
+    ports:
+      - 127.0.0.1:${EMPLOYEE_PORT:-8081}:8081
+      - 127.0.0.1:${ADMIN_PORT:-8082}:8082
+      - 127.0.0.1:${KIOSK_PORT:-8083}:8083

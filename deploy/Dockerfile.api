@@ -1,0 +1,44 @@
+# The image of the API, the worker and the migrations. Only the command differs.
+#
+# Base image and npm registry are arguments, because the usual ones may be unreachable from Iran.
+ARG NODE_IMAGE=node:26.13.1-trixie-slim
+
+# The build stages run on the processor of the machine that builds, also for another target. Their
+# result is plain JavaScript. If a production dependency ever contains native code, this must change.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+ENV npm_config_registry=${NPM_REGISTRY}
+RUN mkdir /app && chown node:node /app
+USER node
+WORKDIR /app
+# Only the files that decide what is installed, so that a code change does not install again.
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+COPY --chown=node:node packages/core/package.json packages/core/
+COPY --chown=node:node packages/contracts/package.json packages/contracts/
+COPY --chown=node:node packages/ui/package.json packages/ui/
+COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/employee/package.json apps/employee/
+COPY --chown=node:node apps/admin/package.json apps/admin/
+COPY --chown=node:node apps/kiosk/package.json apps/kiosk/
+RUN npm ci
+COPY --chown=node:node . .
+RUN npm run build --workspace @kikey/core --workspace @kikey/contracts --workspace @kikey/api
+
+# The integration tests, for compose.test.yaml.
+FROM build AS test
+CMD ["npm", "run", "test:integration"]
+
+FROM build AS production
+RUN npm ci --omit=dev --workspace @kikey/api
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=production /app/node_modules node_modules
+COPY --from=production /app/packages/core packages/core
+COPY --from=production /app/packages/contracts packages/contracts
+COPY --from=production /app/apps/api apps/api
+COPY db/migrations db/migrations
+USER node
+EXPOSE 3000
+CMD ["node", "apps/api/dist/main.js"]

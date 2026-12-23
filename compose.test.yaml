@@ -1,0 +1,32 @@
+# Runs the integration tests against a database of their own:
+#   docker compose -f compose.yaml -f compose.test.yaml run --rm test
+
+# Another project name, so that the tests never touch the containers and data of "kikey".
+name: kikey-test
+
+services:
+  db:
+    # Replaces the volume of compose.yaml: the test data lives in memory.
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+
+  test:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.api
+      target: test
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:26.13.1-trixie-slim}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    init: true
+    environment:
+      PGHOST: db
+      PGDATABASE: kikey
+      KIKEY_OWNER_PASSWORD: ${KIKEY_OWNER_PASSWORD:?Create .env from .env.example}
+      KIKEY_APP_PASSWORD: ${KIKEY_APP_PASSWORD:?Create .env from .env.example}
+      KIKEY_PLATFORM_PASSWORD: ${KIKEY_PLATFORM_PASSWORD:?Create .env from .env.example}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

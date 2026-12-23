@@ -10,7 +10,12 @@ export default defineConfig({
         test: {
           name: 'node',
           environment: 'node',
-          include: ['packages/{core,contracts}/src/**/*.test.ts', 'apps/api/src/**/*.test.ts'],
+          include: [
+            'packages/{core,contracts}/src/**/*.test.ts',
+            'apps/api/src/**/*.test.ts',
+            'db/**/*.test.ts',
+          ],
+          exclude: ['**/*.integration.test.ts'],
         },
       },
       {

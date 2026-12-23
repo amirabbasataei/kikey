@@ -2,6 +2,38 @@
 
 Newest first. Each entry says what was decided and why, so that a later session can tell whether the reason still holds.
 
+## Phase 1
+
+**The API chooses its database role in code.** `PGUSER` is ignored, so a wrong setting cannot make the API connect as the owner of the tables. Each service gets only the password of its own role.
+
+**`Database` in `apps/api` is the only way to the database.** `withCompany` needs a company ID, and `withoutCompany` sees only global tables. Lint refuses `pg` and the Drizzle driver outside `src/database`.
+
+**The isolation check uses PostgreSQL's own parser, `libpg-query`.** It is an npm package without a server, and also finds syntax errors, which nothing else on the development machine would. It refuses every kind of statement that it does not know, so a new kind needs a deliberate change in `db/checkMigrations.ts`. It cannot tell whether a migration really runs. Open decision 3 (PGlite) stays at its default, no.
+
+**The policy `company_isolation` is the same in every table, word for word.** The check compares the parsed SQL. Another policy must be restrictive, or read-only for `kikey_owner` or `kikey_platform`.
+
+**Lookups before the company is known will read through a policy for `kikey_owner`.** Forced row-level security also applies to `SECURITY DEFINER` functions of the owner. From Phase 2, a table that needs such a lookup gets a `for select to kikey_owner` policy, so no role has to bypass row-level security.
+
+**Our own migration runner, about 60 lines.** Drizzle's runner needs files that its generator creates, and we write the SQL by hand. Ours refuses a migration that was changed after it was applied. A database that is newer than the code is also refused, which matters for rolling back in Phase 13.
+
+**`apps/api/src/database/schema.ts` repeats the columns for typed queries.** A test compares it with the migrations.
+
+**One membership row per role.** One person can hold several roles in a company, so the key is company, user and role.
+
+**IDs are UUID version 7, created by PostgreSQL.** They are ordered by time, so new rows stay together in the index.
+
+**Phone numbers are stored in international format**, such as `+989121234567`, and the database checks it.
+
+**PostgreSQL 18, not 19.** Version 19.0 is new, and the parser follows version 18.
+
+**The database sorts by character code (`C.UTF-8`, built in).** Sorting then never changes with the operating system of the image, which could damage indexes. Lists of Persian names must ask for a Persian collation, such as `fa-x-icu`.
+
+**The worker already runs, without jobs.** It has the same health check as the API. The job queue arrives with the first job in Phase 8.
+
+**Tests have their own Compose project, `kikey-test`, with the database in memory.** They cannot touch development data.
+
+**Database errors lose their values before they leave `Database`.** Drizzle and PostgreSQL put parameters and rows into error messages, and unexpected errors are logged.
+
 ## Phase 0
 
 **Dark theme with the ring and the weekly bars.** Approved by the owner on 23 December 2026, after rejecting three directions with a horizontal day line. Details are in [design/README.md](design/README.md).

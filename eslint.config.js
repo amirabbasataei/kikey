@@ -45,6 +45,24 @@ export default defineConfig(
     },
   },
   {
+    // Tenant isolation: everything outside the database folder goes through the Database class.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/database/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(pg|drizzle-orm/node-postgres)(/|$)',
+              message: 'Use withCompany or withoutCompany of the Database class.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/ui/**/*.{ts,tsx}', 'apps/{employee,admin,kiosk}/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended],
   },

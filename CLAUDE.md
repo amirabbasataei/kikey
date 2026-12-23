@@ -21,14 +21,15 @@ Multi-tenant attendance, leave and payslip service for Iranian companies. [PLAN.
 
 ## Commands
 
-| Command                                                  | Does                                          |
-| -------------------------------------------------------- | --------------------------------------------- |
-| `npm ci`                                                 | Clean install from the lock file              |
-| `npm run check`                                          | Format check, lint, types, unit tests, builds |
-| `npm run format`                                         | Fix formatting                                |
-| `npx vitest run <path>`                                  | Run one test file                             |
-| `npm run dev:employee`, `dev:admin`, `dev:kiosk`         | Vite dev servers on ports 5173, 5174 and 5175 |
-| `npm run build`, then `npm start --workspace @kikey/api` | Run the API on `PORT`, 3000 by default        |
+| Command                                                  | Does                                                                                                                               |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                                                 | Clean install from the lock file                                                                                                   |
+| `npm run check`                                          | Format check, lint, types, migration check, unit tests, builds                                                                     |
+| `npm run format`                                         | Fix formatting                                                                                                                     |
+| `npx vitest run <path>`                                  | Run one test file                                                                                                                  |
+| `npm run dev:employee`, `dev:admin`, `dev:kiosk`         | Vite dev servers on ports 5173, 5174 and 5175                                                                                      |
+| `npm run check:migrations`                               | Tenant isolation check of `db/migrations`                                                                                          |
+| `npm run build`, then `npm start --workspace @kikey/api` | Run the API on `PORT`, 3000 by default. Needs `PGHOST`, `PGDATABASE` and `KIKEY_APP_PASSWORD`, and is unhealthy without a database |
 
 ## Code layout
 
@@ -40,6 +41,9 @@ Multi-tenant attendance, leave and payslip service for Iranian companies. [PLAN.
   - `apps/admin`: management app, for middle managers, HR, finance and the CEO. Bottom tabs on a phone, side menu on a desktop.
   - `apps/kiosk`: door tablet.
   - The platform panel for us, the vendor, becomes a separate app in Phase 14.
+- `db/migrations`: numbered SQL files, applied in order. Never change one that was applied. Update `apps/api/src/database/schema.ts` with it. `db/init` creates the roles, once.
+- `db/checkMigrations.ts`: the static isolation check. It refuses statements that it does not know.
+- `deploy/` and `compose*.yaml`: images and services. Both Dockerfiles list every workspace's `package.json`.
 - The product name, logo, app icons and domains exist only in `packages/contracts/src/brand.ts`. Never hard-code them anywhere else.
 
 Conventions:
@@ -49,7 +53,8 @@ Conventions:
 - In `apps/api`, a class that Nest injects through a constructor needs a normal import. `import type` erases it, and injection fails at runtime.
 - Dependency versions are exact. TypeScript stays below 6.1 until typescript-eslint supports 7.
 - Screens use the components and color tokens of `packages/ui`. Tailwind's own colors are turned off. Show numbers and times with its `format*` functions.
-- Tests sit next to the code as `*.test.ts` or `*.test.tsx`.
+- Tests sit next to the code as `*.test.ts` or `*.test.tsx`. Tests that need PostgreSQL are `*.integration.test.ts` and run only on the owner's machine.
+- All database access goes through `withCompany` or `withoutCompany` of the `Database` class. For a new company table, add a row in `createCompany` of `isolation.integration.test.ts`.
 - Check the official documentation of a library instead of relying on memory.
 
 ## Rules for every feature (section 5)

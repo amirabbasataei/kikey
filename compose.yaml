@@ -1,0 +1,103 @@
+# The services that every environment needs. Use it together with compose.dev.yaml or
+# compose.test.yaml. Settings come from .env, which you create from .env.example.
+name: kikey
+
+x-api-image: &api-image
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile.api
+    target: runtime
+    args:
+      NODE_IMAGE: ${NODE_IMAGE:-node:26.13.1-trixie-slim}
+      NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+  init: true
+
+x-api-environment: &api-environment
+  PGHOST: db
+  PGDATABASE: kikey
+  KIKEY_APP_PASSWORD: ${KIKEY_APP_PASSWORD:?Create .env from .env.example}
+
+x-api-healthcheck: &api-healthcheck
+  test:
+    - CMD
+    - node
+    - -e
+    - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+  interval: 10s
+  timeout: 10s
+  retries: 5
+  start_period: 30s
+
+services:
+  # Never publish a port of this service.
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:18.7-trixie}
+    environment:
+      POSTGRES_DB: kikey
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Create .env from .env.example}
+      # Sorts by character code, which never changes with the operating system of the image. Queries
+      # that show Persian names in order ask for a Persian collation.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8
+      KIKEY_OWNER_PASSWORD: ${KIKEY_OWNER_PASSWORD:?Create .env from .env.example}
+      KIKEY_APP_PASSWORD: ${KIKEY_APP_PASSWORD:?Create .env from .env.example}
+      KIKEY_PLATFORM_PASSWORD: ${KIKEY_PLATFORM_PASSWORD:?Create .env from .env.example}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP, because the temporary server that creates the roles listens only on a socket.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=kikey]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Applies the migrations and exits.
+  migrate:
+    <<: *api-image
+    command: [node, apps/api/dist/migrate.js]
+    environment:
+      PGHOST: db
+      PGDATABASE: kikey
+      KIKEY_OWNER_PASSWORD: ${KIKEY_OWNER_PASSWORD:?Create .env from .env.example}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *api-image
+    environment: *api-environment
+    healthcheck: *api-healthcheck
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *api-image
+    command: [node, apps/api/dist/worker.js]
+    environment: *api-environment
+    healthcheck: *api-healthcheck
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.web
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:26.13.1-trixie-slim}
+        CADDY_IMAGE: ${CADDY_IMAGE:-caddy:2.11.9-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    healthcheck:
+      test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8081/']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:

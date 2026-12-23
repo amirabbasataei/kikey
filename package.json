@@ -16,12 +16,14 @@
     "apps/kiosk"
   ],
   "scripts": {
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:migrations && npm run test && npm run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "check:migrations": "node db/checkMigrations.ts",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "build": "npm run build --workspaces --if-present",
     "dev:employee": "npm run dev --workspace @kikey/employee",
@@ -44,6 +46,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.15.1",
     "jsdom": "31.3.0",
+    "libpg-query": "18.3.0",
     "prettier": "3.10.3",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",

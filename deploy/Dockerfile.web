@@ -1,0 +1,35 @@
+# Caddy with the built front ends.
+#
+# Base images and npm registry are arguments, because the usual ones may be unreachable from Iran.
+ARG NODE_IMAGE=node:26.13.1-trixie-slim
+ARG CADDY_IMAGE=caddy:2.11.9-alpine
+
+# The build stages run on the processor of the machine that builds, also for another target. Their
+# result is plain JavaScript. If a production dependency ever contains native code, this must change.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
+ARG NPM_REGISTRY=https://registry.npmjs.org/
+ENV npm_config_registry=${NPM_REGISTRY}
+RUN mkdir /app && chown node:node /app
+USER node
+WORKDIR /app
+# Only the files that decide what is installed, so that a code change does not install again.
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+COPY --chown=node:node packages/core/package.json packages/core/
+COPY --chown=node:node packages/contracts/package.json packages/contracts/
+COPY --chown=node:node packages/ui/package.json packages/ui/
+COPY --chown=node:node apps/api/package.json apps/api/
+COPY --chown=node:node apps/employee/package.json apps/employee/
+COPY --chown=node:node apps/admin/package.json apps/admin/
+COPY --chown=node:node apps/kiosk/package.json apps/kiosk/
+RUN npm ci
+COPY --chown=node:node . .
+RUN npm run build --workspace @kikey/employee --workspace @kikey/admin --workspace @kikey/kiosk
+
+FROM ${CADDY_IMAGE} AS runtime
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/employee/dist /srv/employee
+COPY --from=build /app/apps/admin/dist /srv/admin
+COPY --from=build /app/apps/kiosk/dist /srv/kiosk
+# Any user except root. All ports are above 1024.
+USER 1000:1000
+EXPOSE 8081 8082 8083
