@@ -1,5 +1,7 @@
 # Phase 0: owner checks
 
+**Result: passed.** Reported by the owner on 23 December 2026, checked in Safari on the Mac, on an iPhone and on an Android phone.
+
 Docker is not needed. This takes about ten minutes. The design is already approved. These checks confirm that it also works on your devices, because it was tested only in Chrome on Windows.
 
 ## Look at the design on real devices

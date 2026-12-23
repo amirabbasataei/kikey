@@ -14,7 +14,7 @@ Update this table at the end of every session.
 
 | Phase | Title | Status |
 |---|---|---|
-| 0 | Repository foundation | Code complete |
+| 0 | Repository foundation | Verified |
 | 1 | Docker Compose, database and tenant isolation | Not started |
 | 2 | Sign-in, roles and audit log | Not started |
 | 3 | Company setup and employees | Not started |
