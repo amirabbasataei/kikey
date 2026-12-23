@@ -35,8 +35,12 @@ Multi-tenant attendance, leave and payslip service for Iranian companies. [PLAN.
 - `packages/core`: pure functions only. No dependencies, database, network, clock or browser access. Lint enforces the imports. Put as much business logic as possible here.
 - `packages/contracts`: Zod schemas shared by the API and the forms, and the brand file.
 - `packages/ui`: design tokens, right-to-left components, Persian formatting.
-- `apps/api`: NestJS. `apps/employee`, `apps/admin`, `apps/kiosk`: React with Vite.
-- The product name and domains exist only in `packages/contracts/src/brand.ts`. Never hard-code them anywhere else.
+- `apps/api`: NestJS. The front ends are React with Vite:
+  - `apps/employee`: employee app, for people who punch. Phone only.
+  - `apps/admin`: management app, for middle managers, HR, finance and the CEO. Bottom tabs on a phone, side menu on a desktop.
+  - `apps/kiosk`: door tablet.
+  - The platform panel for us, the vendor, becomes a separate app in Phase 14.
+- The product name, logo, app icons and domains exist only in `packages/contracts/src/brand.ts`. Never hard-code them anywhere else.
 
 Conventions:
 
@@ -44,6 +48,7 @@ Conventions:
 - Type checks, tests and Vite read workspace packages from source through the `@kikey/source` export condition. Only the API build uses their `dist`, so `packages/*` are listed before `apps/*` in the root `workspaces`.
 - In `apps/api`, a class that Nest injects through a constructor needs a normal import. `import type` erases it, and injection fails at runtime.
 - Dependency versions are exact. TypeScript stays below 6.1 until typescript-eslint supports 7.
+- Screens use the components and color tokens of `packages/ui`. Tailwind's own colors are turned off. Show numbers and times with its `format*` functions.
 - Tests sit next to the code as `*.test.ts` or `*.test.tsx`.
 - Check the official documentation of a library instead of relying on memory.
 
@@ -57,12 +62,14 @@ Conventions:
 
 **Text (5.5).** Right-to-left, with Persian digits. Inputs accept Persian, Arabic and Latin digits. Normalize ي/ی and ك/ک before saving or searching.
 
-**Work rules are data (5.6).** The pilot company is a preset, never a special case in code. Lateness is reported and never deducted a second time.
+**Who sees what (5.10).** The role decides which sections of the management app appear, but permissions stay enforced by the API. A middle manager gets only their own team. Whether a person must punch is a setting per person with effective dates, not a result of the role. People who do not punch are never late or absent and are left out of attendance counts, shortfall, extra time and timesheets, but they have leave and payslips.
+
+**Work rules are data (5.6).** The pilot company is a preset, never a special case in code. Lateness is reported and never deducted a second time. The ring and the weekly bars take the required time from the employee's rule, never from a constant.
 
 **Minutes, not money.** Kikey does not calculate salary, insurance or tax.
 
 **Security (5.7).** Every endpoint declares its permission. Cookies are secure, HTTP-only and same-site, with CSRF protection. Logs never contain one-time codes, national IDs, payslip content or full phone numbers. Fonts, scripts and icons are self-hosted: no CDN and no foreign service at runtime.
 
-**Design (5.9).** Follow the direction recorded in `docs/design/README.md`. One main action per screen. Color marks exceptions, not routine, and never carries meaning alone. Contrast of at least 4.5:1, touch targets of at least 44 pixels, visible focus, reduced motion respected. Review real screens at 360, 768 and 1440 pixels with long names, 55 rows, and empty and error states.
+**Design (5.9).** Follow `docs/design/README.md` and the approved screens in `docs/design/directions.html`. Dark theme, with a light work area only in the finance sections on a desktop. The signature elements are the ring and the weekly bars. One main action per screen. Color marks exceptions, not routine, and never carries meaning alone. Contrast of at least 4.5:1, touch targets of at least 44 pixels, visible focus, reduced motion respected. Review real screens on phones (360×640 and 390×844) and desktops (1280 and 1440 pixels wide), plus a look at 768, with long names, 55 people of whom 50 punch, and empty, error and offline states. Counts must add up.
 
 The definition of done is in section 8.

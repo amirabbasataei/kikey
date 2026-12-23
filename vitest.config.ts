@@ -18,6 +18,8 @@ export default defineConfig({
         test: {
           name: 'browser-like',
           environment: 'jsdom',
+          // Vitest empties CSS files, but the contrast test needs to read the tokens.
+          css: { include: [/tokens\.css/] },
           include: [
             'packages/ui/src/**/*.test.{ts,tsx}',
             'apps/{employee,admin,kiosk}/src/**/*.test.{ts,tsx}',

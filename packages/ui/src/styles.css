@@ -1,3 +1,69 @@
-/* Design tokens, the font and components arrive once a design direction is chosen. */
 @import 'tailwindcss';
+@import '@fontsource-variable/vazirmatn/index.css';
+@import './tokens.css';
 @source './';
+
+@theme inline {
+  /* Only our own colors exist, so a class such as bg-blue-500 does nothing. */
+  --color-*: initial;
+  --color-bg: var(--k-bg);
+  --color-sheet: var(--k-sheet);
+  --color-track: var(--k-track);
+  --color-line: var(--k-line);
+  --color-ink: var(--k-ink);
+  --color-soft: var(--k-soft);
+  --color-brand: var(--k-brand);
+  --color-brand-pressed: var(--k-brand-pressed);
+  --color-on-brand: var(--k-on-brand);
+  --color-accent: var(--k-accent);
+  --color-bar: var(--k-bar);
+  --color-bar-selected: var(--k-bar-selected);
+  --color-goal: var(--k-goal);
+  --color-present: var(--k-present);
+  --color-present-soft: var(--k-present-soft);
+  --color-on-present: var(--k-on-present);
+  --color-late: var(--k-late);
+  --color-absent: var(--k-absent);
+
+  --font-sans: 'Vazirmatn Variable', Tahoma, sans-serif;
+  --animate-draw: draw 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+@layer base {
+  body,
+  [data-theme] {
+    background-color: var(--k-bg);
+    color: var(--k-ink);
+  }
+
+  /* Tailwind leaves the arrow cursor on buttons. */
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--k-ink);
+    outline-offset: 2px;
+  }
+
+  /* The page behind an open dialog does not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after,
+    ::backdrop {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

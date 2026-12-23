@@ -14,7 +14,7 @@ Update this table at the end of every session.
 
 | Phase | Title | Status |
 |---|---|---|
-| 0 | Repository foundation | In progress: waiting for the owner's design choice |
+| 0 | Repository foundation | Code complete |
 | 1 | Docker Compose, database and tenant isolation | Not started |
 | 2 | Sign-in, roles and audit log | Not started |
 | 3 | Company setup and employees | Not started |
@@ -32,7 +32,7 @@ Update this table at the end of every session.
 | | **Milestone C: no more paper** | |
 | 13 | Production hardening and pilot launch | Not started |
 | | **Milestone D: pilot runs with real data** | |
-| 14 | Platform admin and subscriptions | Not started |
+| 14 | Platform panel and subscriptions | Not started |
 | | **Milestone E: ready for a second customer** | |
 | 15+ | Growth phases (section 9) | Not started |
 
@@ -48,23 +48,25 @@ Statuses:
 
 ### Problems to solve
 
-These come from the first prospective customer, a 55-person company:
+These come from the first prospective customer, a company with 55 people and a CEO. 50 of them punch. The five middle managers and the CEO do not.
 
 1. The fingerprint reader fails in winter, when skin is cold and dry. People try several times.
-2. Every month, 55 timesheets are printed for signature.
+2. Every month, a timesheet is printed for each person who punches, to be signed.
 3. Employees go to the finance office in person to ask for a printed payslip.
 4. The existing alternative (Ding) is considered expensive and unattractive.
 
 ### What we build
 
-| Who | Gets |
-|---|---|
-| Employee | A phone web app (PWA) to punch in and out, see hours and balance, request leave, confirm the monthly timesheet, and view payslips |
-| Manager | A live view of who is in, approvals, and arrival, lateness and absence notifications for their own team |
-| HR and finance | Employees, work rules, holidays, reports, month closing, payslip upload |
-| Company owner | All of the above, plus roles and subscription |
-| Platform admin (us) | Companies, plans, activation and support |
-| Door tablet | A kiosk page that shows a QR code which changes every 15 seconds |
+| Who | App | Designed for | Gets |
+|---|---|---|---|
+| Employee | Employee app (PWA) | Phone | Punch in and out, see hours and balance, request leave, confirm the monthly timesheet, view payslips |
+| Middle manager | Management app (PWA), own team only | Phone, because they are in meetings all day | Who is in, approvals, and arrival, lateness and absence notifications for their team |
+| HR and finance officer | Management app | Desktop first, and usable on a phone | Employees, work rules, holidays, reports, month closing, payslip upload |
+| CEO (owner role) | Management app, whole company | Desktop and phone, both complete | All of the above, plus roles and subscription |
+| Platform admin (us) | Platform panel, a separate app (Phase 14) | Desktop | Companies, plans, activation and support |
+| Door tablet | Kiosk page | Tablet | A QR code that changes every 15 seconds |
+
+The employee app and the management app are installed separately and have different icons. Section 5.10 describes who sees what.
 
 ### Principles
 
@@ -132,12 +134,13 @@ Sessions write only `.env.example`. The owner creates `.env` from it. `.env` is 
 ## 4. Architecture
 
 ```
- Phone (PWA)      Browser (admin)      Tablet (kiosk)
-      |                  |                   |
-      +------------- HTTPS ------------------+
+ Employee app      Management app        Tablet       Platform panel
+ (PWA, phone)   (PWA, phone and desktop) (kiosk)   (desktop, Phase 14)
+      |                  |                  |                |
+      +------------------+--- HTTPS --------+----------------+
                          |
                    web (Caddy)
-          static files for three apps
+          static files for each app
               and proxy for /api
                          |
                     api (NestJS)
@@ -169,8 +172,9 @@ Install the current stable versions in Phase 0, then lock them exactly. Check th
 apps/
   api/            NestJS: HTTP API and worker entry points
   employee/       Employee PWA
-  admin/          Company panel and platform panel
+  admin/          Management app: managers, HR, finance and owner
   kiosk/          Door tablet page
+  platform/       Platform panel, added in Phase 14
 packages/
   core/           Pure logic: calendar, time engine, QR codes, leave, balances
   contracts/      Zod schemas and shared API types
@@ -189,7 +193,7 @@ compose.prod.yaml       Production settings and backups
 
 ### Domains
 
-`app.<domain>` (employee), `admin.<domain>` and `kiosk.<domain>`. Each one proxies its own `/api`, so cookies stay first-party and CORS is not needed.
+`app.<domain>` (employee app), `admin.<domain>` (management app), `kiosk.<domain>` and, from Phase 14, `platform.<domain>`. Each one proxies its own `/api`, so cookies stay first-party and CORS is not needed.
 
 ### Compose services
 
@@ -199,7 +203,7 @@ compose.prod.yaml       Production settings and backups
 | `migrate` | Runs once, applies migrations with the owner role, then exits |
 | `api` | Starts only after `migrate` succeeds |
 | `worker` | Same image as `api` with a different command |
-| `web` | Caddy with the three built front ends |
+| `web` | Caddy with the built front ends |
 | `backup` | Production only: scheduled encrypted backups |
 
 Base images and the npm registry are build arguments, because Docker Hub and other registries may be unreachable from Iran. The runbook also covers building elsewhere and moving images with `docker save` and `docker load`.
@@ -255,6 +259,7 @@ The data sits after `#`, so it does not reach server logs. If someone scans it w
 
 - On activation, the PWA creates a non-extractable signing key and registers its public key.
 - Each punch is signed with that key. One phone is active per employee.
+- Only people who punch bind a phone. The management app needs a normal sign-in, and can be open on a phone and a computer at the same time.
 - Changing phones requires approval by a manager or HR. It is recorded in the audit log.
 - On iPhone, Safari and the installed PWA do not share storage, so the PWA guides the user to **install first, then activate**.
 - Clearing browser data removes the key. The recovery path is the same as changing phones.
@@ -266,6 +271,7 @@ The data sits after `#`, so it does not reach server logs. If someone scans it w
 - Daily results are **derived**. They can be deleted and recalculated from punches, corrections, leave and rules at any time.
 - Work rules have effective dates. Changing a rule today does not alter last month.
 - A locked month is a stored snapshot and is never recalculated silently.
+- People who do not punch have no daily results, so nothing marks them as absent (section 5.10).
 
 ### 5.5 Time and calendar
 
@@ -367,6 +373,8 @@ Mandatory unit tests, in minutes, with the pilot's cap of 1,500:
 
 Rules:
 
+- Lists and tables show shortfall and extra time **after** they offset each other, and say so next to the numbers. A shortfall then always equals "from leave" plus "unpaid". The full amounts are one tap away, in the details of the person.
+- People who do not punch have no shortfall, extra time or settlement. Their leave is taken from the balance as usual.
 - Extra time above the cap is not counted, but it is never hidden. The employee, manager and HR see it as a separate number, and the employee and manager are warned when 80% of the cap is used.
 - "Leave available" excludes leave that is already approved for later dates, so settlement never consumes someone's booked holiday.
 - A month is settled against the season it belongs to, even if it is closed later. Khordad uses the spring balance, before any unused leave expires or carries forward.
@@ -377,7 +385,16 @@ Rules:
 
 The interface should look modern and polished, stay calm, and be recognizable as Kikey. Appearance is a selling point, because the main competitor is considered ugly.
 
-**The idea: time is the interface.** The signature element is the **day line**, a slim horizontal bar that shows one person's day: start window, presence, gaps, leave and the current moment. It runs from right to left, with morning on the right. The same element appears on the employee's home screen, in dashboard rows, in the monthly calendar and on the timesheet. Once someone can read it in one place, they can read it everywhere.
+The owner approved the direction in Phase 0. [docs/design/README.md](docs/design/README.md) records it, and [docs/design/directions.html](docs/design/directions.html) shows the screens.
+
+**The idea: time is the interface.** The signature element is the **ring**, a circle that fills up as a person works towards the required hours of the day. It is large on the employee's home screen and small in front of a name in a list. The **weekly bars** go with it: one bar per day, starting at zero, with a dashed line for the required time. Once someone can read them in one place, they can read them everywhere. Every value comes from the employee's work rule and is never hard-coded.
+
+**One design language for all apps.** The apps differ in layout, not in style:
+
+- Employee app: phone only, with the main action fixed at the bottom.
+- Management app: bottom tabs on a phone, a side menu on a desktop. The width decides the layout, and the role decides the sections. For middle managers the phone comes first, for HR and finance the desktop. For the CEO both are complete.
+- On a phone, a person's details open as a bottom sheet. On a desktop they open in a side panel, and the list stays visible.
+- The platform panel is designed in Phase 14.
 
 **Calm by default**
 
@@ -389,11 +406,11 @@ The interface should look modern and polished, stay calm, and be recognizable as
 
 **Character**
 
-- Large, confident numerals for times and balances, with fixed-width digits so columns line up.
-- One accent color on a neutral base, plus a small set of status colors. Status is never shown by color alone.
-- A typeface with real Persian character and a license that allows web embedding. Vazirmatn and Estedad are candidates.
+- Large, confident numerals for times and balances. Digits have a fixed width in tables, lists and running clocks, so that columns line up, and a natural width in the large time inside the ring and in sentences.
+- One accent color, amber, on a dark blue base, plus a small set of status colors. Green only means "present". Orange for lateness is clearly different from the amber accent. Status is never shown by color alone.
+- The typeface is Vazirmatn, under a license that allows web embedding.
 - One consistent icon set, used only where an icon helps.
-- Short, purposeful motion, such as the day line extending after a punch. Respect the reduced-motion setting.
+- Short, purposeful motion, such as the ring filling after a punch. Respect the reduced-motion setting.
 - Friendly, plain Persian text, such as "ورودت ثبت شد، ۸:۴۲" instead of "عملیات با موفقیت انجام شد".
 
 **Avoid the generic generated look**
@@ -407,11 +424,38 @@ The interface should look modern and polished, stay calm, and be recognizable as
 **Requirements**
 
 - Text contrast of at least 4.5:1, visible keyboard focus, and touch targets of at least 44 pixels.
-- Employee screens work with one hand at 360 pixels wide. Admin screens work from phone to desktop.
-- Version 1 has a light theme. Colors are semantic tokens, so a dark theme can be added later.
+- Employee screens, and the manager's daily screens, work with one hand at 360 pixels wide. The management app works from phone to desktop.
+- Version 1 has a dark theme. The finance sections, "کارکرد ماه" and "فیش‌های حقوقی", have a light work area on a desktop, because people read numbers there for hours. The side menu stays dark. Colors are semantic tokens, so a full light theme can be added later.
+- Printed reports are black on white.
+- A disabled action says why on the screen, for example "برای تأیید یا رد، اینترنت لازم است."
 - The kiosk is readable from two meters, and its QR code always has a plain light background.
 
-**Review.** Each phase with UI ends with a look at the real screens at 360, 768 and 1440 pixels, using long Persian names, 55 rows, and empty and error states. Compare them with this section and fix what looks generic or crowded. If no browser is available on the development machine, add this review to the owner's checks and say so.
+**Review.** Each phase with UI ends with a look at the real screens on phones (360×640 and 390×844) and desktops (1280 and 1440 pixels wide), plus one look at 768 pixels, where the management app changes its layout. Use long Persian names, 55 people of whom 50 punch, and empty, error and offline states. Counts on a screen must add up. Compare them with this section and fix what looks generic or crowded. If no browser is available on the development machine, add this review to the owner's checks and say so.
+
+### 5.10 Who sees what, and people who do not punch
+
+**One management app, many roles.** The role decides which sections appear. This is only for clarity: permissions stay enforced by the API, not only by hiding sections. A middle manager gets data about their own team only, whatever address they open.
+
+**Punching is a setting per person.** It is not a result of the role. A manager in one company may punch, and an employee in another may not. The default for a new person is that they punch. The setting has effective dates, like work rules, so changing it does not alter earlier months.
+
+People who do not punch:
+
+- are never shown as late or absent, and are left out of attendance counts, shortfall, extra time and timesheets. Lists show them as "بدون ثبت ورود".
+- do not bind a phone and do not need the employee app.
+- still have a work rule, because it defines their working days and the length of a leave day.
+- still have leave and payslips.
+
+**Personal section.** Managers and the CEO do not use the employee app. "بیشتر" in the management app therefore has a personal section with their own leave requests, leave balance and payslips. The phone and the desktop both have it. Someone with a management role who also punches uses the employee app for punches and timesheets.
+
+**Requests**
+
+- A request goes to the manager of the person's department. A manager's own request goes to the CEO, and the CEO's own request to HR (open decision 8). Nobody approves their own request, with the one exception in section 6.
+- By default the CEO sees requests from managers, plus any request that has waited more than one working day. The filter "همه" shows the rest. A request has waited more than one working day when a full working day of the company has passed after the day it was sent. The person's department and the waiting time are shown.
+- When two people can decide, the first decision counts. The other person sees who decided.
+- Approving takes one tap, with "برگرداندن" for a few seconds. The API stores the decision at once, but applies it and notifies the employee only after that time. Rejecting asks for a short reason, which the employee can read.
+- Approving and rejecting are off while the device is offline, and the screen says why. A stored decision could contradict one that someone else made in the meantime.
+
+**Before the start window ends**, a person who has not arrived is "هنوز نیامده", not absent. Absence begins after the latest start in the person's work rule.
 
 ---
 
@@ -421,7 +465,7 @@ The interface should look modern and polished, stay calm, and be recognizable as
 |---|---|
 | Global | `users`, `sessions`, `otp_codes`, `plans`, `official_holidays`, `platform_admins`, `platform_audit_log` |
 | Company | `companies`, `subscriptions`, `invoices` |
-| People | `memberships` (user, company, role), `employees`, `departments`, `invitations`, `employee_devices` |
+| People | `memberships` (user, company, role), `employees`, `employee_punching` (whether the person must punch, with effective dates), `departments` (with a manager), `invitations`, `employee_devices` |
 | Attendance | `kiosks`, `punches`, `punch_corrections`, `attendance_days` |
 | Rules | `work_rules`, `work_rule_assignments`, `company_holidays` |
 | Leave | `leave_types`, `leave_entries` (balance ledger), `leave_requests` |
@@ -434,6 +478,8 @@ One user can belong to several companies, for example an accountant who serves t
 
 ### Roles
 
+In the pilot, "Manager" is a middle manager and "Owner" is the CEO.
+
 | Capability | Employee | Manager | HR | Finance | Owner |
 |---|---|---|---|---|---|
 | Own attendance, leave and payslips | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -444,7 +490,7 @@ One user can belong to several companies, for example an accountant who serves t
 | Upload and publish payslips | | | | ✓ | ✓ |
 | Roles, subscription and company settings | | | | | ✓ |
 
-One person can hold several roles. Nobody can approve their own request, unless they are the company's only approver. That exception is recorded in the audit log.
+One person can hold several roles. Whether someone punches is a separate setting and not part of the role (section 5.10). Nobody can approve their own request, unless they are the company's only approver. That exception is recorded in the audit log.
 
 ---
 
@@ -462,18 +508,14 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 3. Create minimal versions of `api` (health endpoint), `employee`, `admin` and `kiosk`.
 4. Add `npm run check`: format, lint, types, unit tests and builds.
 5. Write `CLAUDE.md` with the conventions from sections 3 and 5.
-6. Create **three clearly different design directions** that follow section 5.9, in one self-contained file: `docs/design/directions.html`. Each direction shows the same three screens with realistic Persian data: employee home, manager dashboard and kiosk. They differ in typeface, color, density and the form of the day line, not only in accent color.
+6. Create design directions that follow section 5.9 in one self-contained file: `docs/design/directions.html`, with realistic Persian data. The final version shows employee home, the management app for each role, and the kiosk.
 7. **Stop and ask the owner to choose.** Combining parts of several directions is fine. Record the choice in `docs/design/README.md`.
-8. In `packages/ui`, build the chosen direction: design tokens, self-hosted font, RTL setup, Persian number formatting, the day line, and basic components: button, input, list row, table, dialog, toast, empty state.
+8. In `packages/ui`, build the chosen direction: design tokens, self-hosted font, RTL setup, Persian number formatting, the ring and the weekly bars, and basic components: button, input, list row, table, dialog, toast, empty state.
 9. Add the brand config file.
 
-**Checks here:** `npm run check` passes from a clean `npm ci`. All three front ends render right-to-left Persian text. Unit tests cover number formatting and day line positions.
+**Checks here:** `npm run check` passes from a clean `npm ci`. All three front ends render right-to-left Persian text. Unit tests cover number formatting, the calculations of the ring and the weekly bars, and the contrast of the colors.
 
-**Owner checks:** open `docs/design/directions.html` in a browser, on the Mac and on a phone, and choose a direction. Docker is not needed.
-
-**Progress:** items 1 to 6 and 9 are done.
-
-**Left:** item 7, record the owner's choice. Item 8, build it in `packages/ui`, with unit tests for number formatting and day line positions, and set the logo in the brand file.
+**Owner checks:** open `docs/design/directions.html` in a browser, on the Mac and on a phone. Docker is not needed.
 
 ---
 
@@ -507,12 +549,12 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 **Build**
 1. Sign-in with phone number and one-time code, including rate limits and expiry.
 2. SMS provider interface with a console implementation for development. The real provider comes in Phase 10.
-3. Single-use activation codes that HR can hand to an employee, so SMS is never the only way in.
+3. Single-use activation codes that HR can hand to an employee, so SMS is never the only way in. The code opens the app that fits the person: the employee app, or the management app for people who do not punch.
 4. Sessions: rotation, sign-out, sign-out everywhere, and company selection for users with several companies.
-5. Permission guard based on the role table, and a test that every endpoint declares a permission.
+5. Permission guard based on the role table, including "own team only" for managers, and a test that every endpoint declares a permission. The app hides sections that a role cannot use, but the guard decides.
 6. Audit log service that records actor, action, target, before, after and time.
-7. Command-line tool to create a company and its first owner.
-8. Sign-in screens for `admin` and `employee`.
+7. Command-line tool to create a company and its first owner. The owner also gets an employee record, for leave and payslips.
+8. Sign-in screens for the management app and the employee app.
 
 **Checks here:** unit tests for code expiry, rate limits, permissions and session rules. Component tests for sign-in.
 
@@ -522,19 +564,19 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 ### Phase 3: Company setup and employees
 
-**Goal:** a company can add 55 employees in minutes.
+**Goal:** a company can add its 55 people in minutes.
 
 **Build**
-1. Admin layout: navigation, company switcher, responsive tables, and loading, empty and error states.
-2. Departments with a manager for each.
-3. Employees: create, edit, deactivate, search and filter. National ID is optional and validated when present. Deactivating keeps history.
-4. Excel import: downloadable template, preview with errors per row, then confirm. Nothing is saved if any row is invalid. Importing the same file again does not create duplicates.
+1. Management app layout: bottom tabs on a phone, a side menu on a desktop, sections by role, company switcher, tables that become lists on a phone, and loading, empty and error states. The app is an installable PWA with its own name and icon. Dialogs on a phone also close with the back gesture and by swiping down.
+2. Departments with a manager for each. A department without a manager sends its requests to the owner.
+3. Employees: create, edit, deactivate, search and filter. National ID is optional and validated when present. Deactivating keeps history. "Must punch" is a setting per person with an effective date (section 5.10).
+4. Excel import, with a column for "must punch": downloadable template, preview with errors per row, then confirm. Nothing is saved if any row is invalid. Importing the same file again does not create duplicates.
 5. Invitations by SMS link, or by a printable or on-screen activation code.
 6. Role management for the owner. The last owner cannot be removed.
 
-**Checks here:** unit tests for import parsing (Persian digits, missing leading zeros, duplicate phones, wrong headers), national ID validation and role rules.
+**Checks here:** unit tests for import parsing (Persian digits, missing leading zeros, duplicate phones, wrong headers, the punching column), national ID validation, role rules and effective dates of the punching setting. Component tests for the sections that each role sees, on a phone and on a desktop.
 
-**Owner checks:** import the 55-row sample file, repeat the import, and run the integration tests, including manager visibility limits.
+**Owner checks:** import the 55-row sample file, in which 5 managers do not punch, repeat the import, and run the integration tests, including manager visibility limits. Install the management app on a phone next to the employee app, and confirm that the icons are easy to tell apart.
 
 ---
 
@@ -544,7 +586,7 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 **Build**
 1. `packages/core`: create and verify codes as in section 5.2, with fixed test vectors shared by server and browser.
-2. Kiosk management in admin: create, pair, rename, revoke, last seen, clock status.
+2. Kiosk management in the management app: create, pair, rename, revoke, last seen, clock status.
 3. Kiosk page: pairing, large QR, clock, Jalali date, company name, countdown and connection status.
 4. Offline operation: service worker, clock synchronization, clock-jump detection and automatic recovery after a restart.
 5. Screen wake lock, full screen, and protection against leaving the page by accident.
@@ -566,10 +608,10 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 3. QR scanning with a bundled decoder, because the browser's built-in one is not available on every phone. Clear help when camera permission is denied.
 4. Punch endpoint with all the cases in section 5.2, signature check and duplicate protection.
 5. Offline queue: save, show as "waiting to send", and retry when the app opens or reconnects. iPhone does not support reliable background sync, so do not depend on it.
-6. Home screen: current state, one large button that suggests entry or exit, and today's punches.
-7. Manager screens for phone changes and `late_sync` punches.
+6. Home screen: the ring with today's time, current state, one large button that suggests entry or exit, today's punches and the weekly bars. Until Phase 7 the required time comes from a development setting, and never from a constant in the screen.
+7. "درخواست‌ها" in the management app, phone first, with the rules of section 5.10. Its first contents are phone changes and `late_sync` punches.
 
-**Checks here:** unit tests for every row of the verification table, the queue, retries and duplicates. Component tests for camera errors.
+**Checks here:** unit tests for every row of the verification table, the queue, retries and duplicates, and a refused punch from a person who does not punch. Component tests for camera errors, approving, undo, rejecting with a reason, and disabled actions while offline.
 
 **Owner checks**
 - Integration tests pass.
@@ -610,7 +652,7 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 2. Rule editor with ready-made presets: fixed office hours, flexible hours (the pilot preset) and total hours only.
 3. **Try it** panel: enter sample punches and see the result and its explanation before saving.
 4. Official holiday calendar, with an import tool and company overrides.
-5. Setup checklist for new companies: departments, employees, rules, holidays, kiosk, first punch.
+5. Setup checklist for new companies: departments, employees and who punches, rules, holidays, kiosk, first punch.
 
 **Checks here:** unit tests for effective dates, assignment priority and overlaps. Component tests for the editor and the try-it panel.
 
@@ -625,16 +667,22 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 **Goal:** punches become reliable daily results that people can see and fix.
 
 **Build**
-1. Worker job that calculates days after a punch, correction, or rule or holiday change, plus a nightly job for absences. Repeating a job gives the same result.
-2. Live dashboard: present, late, absent, on leave, incomplete. Refresh by polling.
-3. Employee calendar: monthly view, daily details, explanation and running balance.
-4. Correction requests for forgotten or wrong punches, with a reason, approval or rejection.
-5. Manual entry by HR, always marked as manual with a reason.
-6. Extra-time approval, for companies whose rule requires it.
+1. Worker job that calculates days after a punch, correction, or rule or holiday change, plus a nightly job for absences. People who do not punch are skipped. Repeating a job gives the same result.
+2. "امروز" in the management app, refreshed by polling. It counts only people who punch: present, late, absent, on leave, incomplete, and not yet arrived.
+   - Middle manager, phone: "۸ نفر از ۱۰ نفر حاضرند", up to three requests, then late and absent people. When nothing needs attention, a calm empty screen says so.
+   - CEO, desktop: departments with attendance and with this month's shortfall and extra time, then decisions, then late and absent people. Selecting a person opens a side panel.
+   - CEO, phone: the same tabs as a manager, for the whole company, with a department filter.
+   - Offline: the last known data with its time, and disabled decisions.
+3. "کارکنان": a searchable list with filters whose numbers match their rows, and details of a person: today's entry and exit, weekly bars and monthly balance.
+4. The CEO's default list of requests and the filter "همه" (section 5.10).
+5. Employee calendar: monthly view with a small ring per day, daily details, explanation and running balance.
+6. Correction requests for forgotten or wrong punches, with a reason, approval or rejection.
+7. Manual entry by HR, always marked as manual with a reason.
+8. Extra-time approval, for companies whose rule requires it.
 
-**Checks here:** unit tests for the recalculation scope, absence rules and approval permissions. Component tests for the dashboard and calendar.
+**Checks here:** unit tests for the recalculation scope, absence rules, people who do not punch, department totals that add up to the company, approval permissions, and "more than one working day" across weekends and holidays. Component tests for the dashboard of each role and the calendar.
 
-**Owner checks:** integration tests, including two simultaneous punches and a repeated job. Stop the worker, punch, start it again, and confirm that the day is calculated.
+**Owner checks:** integration tests, including two simultaneous punches, two managers who decide on the same request, a manager who asks for another team's data, and a repeated job. Stop the worker, punch, start it again, and confirm that the day is calculated.
 
 ---
 
@@ -646,14 +694,15 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 1. Leave types: annual, sick, unpaid, mission, remote work, and custom types. Each type defines whether it uses the balance, counts as work and needs a file.
 2. Balance as a ledger in minutes, with the period settings in section 5.8. Entry types: opening balance, grant, use, settlement, adjustment, carry-forward and expiry. Employees see the balance and the end date of the current period.
 3. Daily and hourly requests that exclude holidays and days off and reject overlaps.
-4. Approval by the manager, with an optional second step by HR. Cancellation after approval also needs approval.
-5. Team leave calendar, shown during approval so that conflicts are visible.
-6. Encrypted file attachments, with type and size checks.
-7. Import of opening balances from Excel.
+4. Approval by the manager, with an optional second step by HR. A manager's own request goes to the CEO. Cancellation after approval also needs approval.
+5. Personal section in the management app: own leave requests, their status, and the leave balance with the end date of the period. Managers and the CEO use it instead of the employee app (section 5.10).
+6. Team leave calendar, shown during approval so that conflicts are visible.
+7. Encrypted file attachments, with type and size checks.
+8. Import of opening balances from Excel, including people who do not punch.
 
-**Checks here:** unit tests for the ledger, monthly, seasonal and yearly grants, using a full season's leave in its first month, joining mid-season, requests that span two seasons, holidays inside a leave period, overlaps, hourly leave with the time engine, and year change.
+**Checks here:** unit tests for the ledger, monthly, seasonal and yearly grants, using a full season's leave in its first month, joining mid-season, requests that span two seasons, holidays inside a leave period, overlaps, hourly leave with the time engine, year change, leave of people who do not punch, and the approver of a manager's and of the CEO's own request.
 
-**Owner checks:** integration tests, including two simultaneous requests that together exceed the balance. Upload and download an attachment after a container restart.
+**Owner checks:** integration tests, including two simultaneous requests that together exceed the balance. Request leave as a manager in the management app, and approve it as the CEO. Upload and download an attachment after a container restart.
 
 **Needed from the owner:** default leave limits reviewed by a labour-law adviser before they are shipped as a preset.
 
@@ -664,17 +713,17 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 **Goal:** managers hear about what matters and are not flooded.
 
 **Build**
-1. In-app inbox as the reliable base channel. All other channels are extra.
-2. Preferences per manager: every arrival, only lateness and absence, or a daily summary (default). Quiet hours included.
-3. Events: arrival, lateness, absence, forgotten exit, requests and decisions, phone change, kiosk offline.
+1. In-app inbox in both apps as the reliable base channel. All other channels are extra.
+2. Preferences per manager: every arrival, only lateness and absence, or a daily summary (default). Quiet hours included. A middle manager hears only about their own team. The CEO can choose the whole company or some departments.
+3. Events: arrival, lateness, absence, forgotten exit, requests and decisions, phone change, kiosk offline. People who do not punch never cause an attendance event. The CEO hears about a request of a manager at once, and about other requests only when they have waited more than one working day.
 4. SMS through a domestic provider, for one-time codes and selected events, with a monthly limit per company.
-5. Web Push as best effort. It depends on services from Google and Apple that may be unreachable.
+5. Web Push as best effort. The employee app and the management app are different addresses, so each one asks for its own permission. A notification opens the item it is about. Web Push depends on services from Google and Apple that may be unreachable.
 6. Optional channel for a domestic messenger bot, such as Bale, behind the same interface. Check its current documentation first.
 7. Delivery through a queue with retries, no duplicates, and a delivery log.
 
 **Checks here:** unit tests for preferences, grouping, quiet hours, limits and retries, using fake providers.
 
-**Owner checks:** integration tests, one real SMS, and push on Android and on an installed iPhone PWA. Block the providers and confirm that punching still works.
+**Owner checks:** integration tests, one real SMS, and push from both apps on Android and on an iPhone with the apps installed. Block the providers and confirm that punching still works.
 
 **Needed from the owner:** an SMS provider account and approved message templates.
 
@@ -684,21 +733,22 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 ### Phase 11: Monthly timesheet and confirmation
 
-**Goal:** month end without printing 55 sheets.
+**Goal:** month end without printing a sheet for each person.
 
 **Build**
-1. Timesheet states: open → sent → confirmed or disputed → locked.
+1. Timesheet states: open → sent → confirmed or disputed → locked. Everyone whose setting says that they must punch gets a timesheet, even without a single punch. If the setting changes during the month, the timesheet covers only the days on which it applied.
 2. Pre-close check that lists incomplete days and pending requests.
 3. Settlement as in section 5.8: a pure function in `packages/core`, a preview for HR, and ledger entries when the month is locked.
 4. Employee review: daily details, totals and settlement (offset by extra time, taken from leave, sent to payroll), then confirm or dispute a specific day with a comment.
 5. Confirmation record: who, when, the content's hash and the signature of the bound phone.
 6. Locking stores a snapshot. Reopening needs a reason, reverses the settlement, creates a new version and needs a new confirmation.
 7. Reminders for people who have not responded. HR can close without a response, and the timesheet shows this clearly.
-8. Excel export for payroll with configurable columns, including unpaid shortfall and remaining extra time, and a print-ready consolidated report that browsers can save as PDF.
+8. "کارکرد ماه" in the management app: time worked, shortfall, overtime, taken from leave, unpaid shortfall and confirmation status, with search, filters, sorting, and a header and totals that stay visible. On a desktop the work area is light. A note above the table says that shortfall and overtime are shown after offsetting, and the side panel shows the full settlement. On a phone it is a list. A middle manager sees only their own team.
+9. Excel export for payroll with configurable columns, including unpaid shortfall and remaining extra time, and a print-ready consolidated report that browsers can save as PDF.
 
-**Checks here:** every row of the settlement table in section 5.8, plus unit tests for season boundaries, reversal, all state changes, hash stability, snapshots and export values.
+**Checks here:** every row of the settlement table in section 5.8, plus unit tests for season boundaries, reversal, all state changes, hash stability, snapshots, export values, and a person whose punching setting changes during the month.
 
-**Owner checks:** integration tests, including a leave request approved while the month is being locked. Close a month for the 55 sample employees, dispute one, reopen it, confirm that leave balances return to their earlier values, and compare the Excel totals with the screen.
+**Owner checks:** integration tests, including a leave request approved while the month is being locked. Close a month for the sample company, confirm that it has 50 timesheets for its 55 employees, dispute one, reopen it, confirm that leave balances return to their earlier values, and compare the Excel totals with the screen.
 
 **Needed from the owner:** a labour-law adviser's view on whether electronic confirmation is accepted as evidence. Until then, keep the consolidated signed report available.
 
@@ -706,19 +756,20 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 ### Phase 12: Payslips
 
-**Goal:** employees open their payslip on the phone.
+**Goal:** everyone opens their own payslip on the phone.
 
 **Build**
 1. Upload from Excel with saved column mapping, or as a ZIP of PDF files named by personnel number.
-2. Matching preview: matched, unmatched, duplicate, missing. Nothing is visible to employees before **Publish**.
+2. Matching preview: matched, unmatched, duplicate, missing. Payslips are for all employees, including those who do not punch, so nobody is left out of "missing". Nothing is visible to employees before **Publish**.
 3. Encrypted storage, access limited to the employee and finance, and each access recorded.
-4. Employee list and detail view with download, print and an optional "received" confirmation.
-5. Replace or withdraw a published payslip while keeping its history.
-6. Safe file handling: limits on size, file count and extracted size, and protection against unsafe paths in ZIP files.
+4. List and detail view of a person's own payslips in the employee app, with download, print and an optional "received" confirmation.
+5. The same view in the personal section of the management app, for managers and the CEO (section 5.10).
+6. Replace or withdraw a published payslip while keeping its history.
+7. Safe file handling: limits on size, file count and extracted size, and protection against unsafe paths in ZIP files.
 
 **Checks here:** unit tests for mapping, matching, amounts in rial and toman, malicious ZIP files and permissions.
 
-**Owner checks:** integration tests. Publish 55 sample payslips, and confirm that one employee cannot open another's, even with a direct link. Confirm that stored files are unreadable without the key.
+**Owner checks:** integration tests. Publish sample payslips for all 56 people, the CEO included. Confirm that one employee cannot open another's, even with a direct link, and that a manager opens their own in the management app but no one else's. Confirm that stored files are unreadable without the key.
 
 **Needed from the owner:** an anonymized sample export from the pilot's payroll software.
 
@@ -736,10 +787,10 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 3. Nightly encrypted backups of the database and files, a copy to separate domestic storage, retention rules and a **tested restore script**.
 4. Security review: headers, content security policy, rate limits, dependency audit, permission review.
 5. Monitoring: health page, structured logs, and alerts for a failed backup, full disk, stuck jobs and an offline kiosk.
-6. End-to-end tests for the main path: invite, activate, punch, correct, leave, close the month, view a payslip.
+6. End-to-end tests for the main path: invite, activate, punch, correct, leave, close the month, view a payslip. A second path covers a manager who does not punch: sign in to the management app, approve, request leave, view a payslip.
 7. Load test for the morning rush: 2,000 punches in 5 minutes across companies.
 8. Runbooks: install, update, roll back, restore, rotate keys, build `linux/amd64` images on a Mac, move images without registry access.
-9. Short Persian guides for employees, managers and HR, and a privacy notice.
+9. Short Persian guides for employees, managers, HR and finance, and the CEO, and a privacy notice.
 
 **Checks here:** `npm run check`, dependency audit, and configuration tests that need no Docker.
 
@@ -749,7 +800,7 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 | Measure | Target |
 |---|---|
-| Employees activated in the first week | 90% |
+| People who punch, activated in the first week | 90% |
 | Punches that succeed on the first try | 98% |
 | Unexplained differences from the fingerprint device | 0 at month end |
 | Employees who confirm the timesheet in the app | 90% |
@@ -757,19 +808,20 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 
 ---
 
-### Phase 14: Platform admin and subscriptions
+### Phase 14: Platform panel and subscriptions
 
 **Goal:** serve many customers without touching the database.
 
 **Build**
-1. Platform sign-in with a second factor, kept separate from company accounts.
-2. Company list with status, employee count, last activity and kiosk health. No access to attendance or payslips.
-3. Plans with a price per employee, a monthly minimum, limits and a trial period. Money is stored as whole rials.
-4. Invoices and manual activation after a bank transfer.
-5. Expiry: reminders, then a grace period, then read-only for admins. **Punches are still recorded, and data can still be exported.**
-6. Self-service registration for a trial company, using the Phase 7 checklist.
-7. Support access only after the customer approves it, limited in time and recorded in the audit log.
-8. Full data export, and deletion after a waiting period.
+1. The platform panel as a separate desktop app, `apps/platform` on `platform.<domain>`. Show its design to the owner before building it.
+2. Platform sign-in with a second factor, kept separate from company accounts.
+3. Company list with status, employee count, last activity and kiosk health. No access to attendance or payslips.
+4. Plans with a price per employee, a monthly minimum, limits and a trial period. Money is stored as whole rials.
+5. Invoices and manual activation after a bank transfer.
+6. Expiry: reminders, then a grace period, then read-only for admins. **Punches are still recorded, and data can still be exported.**
+7. Self-service registration for a trial company, using the Phase 7 checklist.
+8. Support access only after the customer approves it, limited in time and recorded in the audit log.
+9. Full data export, and deletion after a waiting period.
 
 **Checks here:** unit tests for pricing, limits, expiry states and changes during a period.
 
@@ -851,3 +903,4 @@ Work continues with the default until the owner decides.
 | 5 | SMS provider | None selected | Phase 10 |
 | 6 | Hosting provider in Iran and backup location | None selected | Phase 13 |
 | 7 | Price | Test 20,000 toman per employee per month, with a monthly minimum | Phase 14 |
+| 8 | Who approves the CEO's own leave? | HR. If the company has no other approver, the CEO approves it, and the audit log records the exception. | Phase 9 |

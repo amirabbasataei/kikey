@@ -1,32 +1,26 @@
 # Phase 0: owner checks
 
-Docker is not needed. This takes about ten minutes.
+Docker is not needed. This takes about ten minutes. The design is already approved. These checks confirm that it also works on your devices, because it was tested only in Chrome on Windows.
 
-## Choose a design direction
+## Look at the design on real devices
 
-1. Copy `docs/design/directions.html` to the Mac. It is a single file, about 470 KB.
-2. Double-click it to open it in a browser. Switch between the three directions with the tabs at the top.
-3. Open the same file on a phone. If the phone's file preview shows no Persian text or the tabs do not react, the preview has scripts turned off. In that case, open the file from a full browser.
-4. In each direction, press the main button on the employee screen (ثبت خروج) once or twice.
+1. Get the latest code on the Mac, and double-click `docs/design/directions.html`. It is a single file, about 210 KB. Look at it in Safari.
+2. Send the same file to an iPhone and to an Android phone, for example with AirDrop or by email, and open it there. If the phone's file preview shows no Persian text or the buttons do not react, the preview has scripts turned off. In that case, open the file from a full browser.
+3. On the phones, try the first screen under "Management app: middle manager, phone": approve a request, press برگرداندن, reject one, and open a person from the list.
+4. On the Mac, try the finance table: sort a column, search for a name, and click a row.
 
 What you should see:
 
-- Persian text from right to left, in a different typeface for each direction.
-- The day line runs from right to left, with morning on the right.
-- The bar next to or below the QR code runs down over 15 seconds, and then the code changes.
-- On a phone, nothing is cut off at the sides, and there is no sideways scrolling.
+- Persian text from right to left, in the Vazirmatn typeface.
+- Nothing cut off at the sides of the phone, and no sideways scrolling on the phone screens.
+- A note above "کارکرد ماه" that shortfall and overtime are shown after offsetting, and the full amounts after clicking a row.
+- A light finance work area with a dark side menu. Everything else is dark.
+- Two requests in the CEO's list, and all eight under "همه".
+- Orange for lateness that you can tell apart from the amber of the main button, also in sunlight.
+- On the kiosk, a QR code that changes every 15 seconds.
 
 The QR codes are samples. Scanning one leads to an address that does not exist.
 
-Questions that help you decide:
-
-- Which day line did you understand without reading the explanation?
-- Which employee screen would you want to open every morning?
-- Which dashboard answers "who is missing?" fastest?
-- Which door tablet can you read from two meters?
-
 ## Send back
 
-- The direction, and any parts you want from the others.
-- Anything you dislike in the chosen direction.
-- If something looks broken: the phone or browser model and a screenshot.
+- "Phase 0 works", or the phone or browser model with a screenshot of what looks wrong.

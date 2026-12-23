@@ -3,12 +3,23 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig, type Plugin } from 'vite';
 import { brand } from './packages/contracts/src/brand.ts';
 
-/** Fills `{{brand.displayName}}` in index.html, so the name exists only in the brand file. */
+/** Fills the `{{brand...}}` marks in index.html, so the name and icons exist only in the brand file. */
 function brandHtml(): Plugin {
   return {
     name: 'kikey-brand-html',
-    transformIndexHtml: (html) => html.replaceAll('{{brand.displayName}}', brand.displayName),
+    transformIndexHtml: {
+      order: 'pre', // Before Vite looks for the icon as a file.
+      handler: (html) =>
+        html
+          .replaceAll('{{brand.displayName}}', brand.displayName)
+          .replaceAll('{{brand.icons.employee}}', svgUrl(brand.icons.employee))
+          .replaceAll('{{brand.icons.admin}}', svgUrl(brand.icons.admin)),
+    },
   };
+}
+
+function svgUrl(svg: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /** Shared by the three front ends. */

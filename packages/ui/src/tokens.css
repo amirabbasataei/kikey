@@ -1,0 +1,46 @@
+/*
+ * Design tokens. Components use only these names, never raw colors. The meaning of each token and
+ * the rules for using it are in docs/design/README.md. tokens.test.ts checks the contrast.
+ */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --k-bg: #0f1726;
+  --k-sheet: #18233a;
+  --k-track: #222e45;
+  --k-line: #33415e;
+  --k-ink: #f2f5fa;
+  --k-soft: #9aa7bd;
+  --k-brand: #f5b942;
+  --k-brand-pressed: #dda32f;
+  --k-on-brand: #231800;
+  --k-accent: #f5b942;
+  --k-bar: #60749c;
+  --k-bar-selected: #8a9dc3;
+  --k-goal: #c3ccdc;
+  --k-present: #34d399;
+  --k-present-soft: #143a2e;
+  --k-on-present: #6ee7b7;
+  --k-late: #ff7f4d;
+  --k-absent: #f56f92;
+}
+
+/* The work area of the finance sections on a computer. The side menu around it stays dark. */
+[data-theme='light'] {
+  color-scheme: light;
+  --k-bg: #e9edf3;
+  --k-sheet: #ffffff;
+  --k-track: #e6ebf2;
+  --k-line: #b7c2d2;
+  --k-ink: #18233a;
+  --k-soft: #55627a;
+  --k-accent: #7d5200;
+  --k-bar: #7488aa;
+  --k-bar-selected: #55627a;
+  --k-goal: #55627a;
+  --k-present: #0b7a55;
+  --k-present-soft: #d6f2e6;
+  --k-on-present: #0a5c41;
+  --k-late: #b53f0c;
+  --k-absent: #b3225a;
+}
