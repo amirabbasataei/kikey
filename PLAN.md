@@ -14,7 +14,7 @@ Update this table at the end of every session.
 
 | Phase | Title | Status |
 |---|---|---|
-| 0 | Repository foundation | Not started |
+| 0 | Repository foundation | In progress: waiting for the owner's design choice |
 | 1 | Docker Compose, database and tenant isolation | Not started |
 | 2 | Sign-in, roles and audit log | Not started |
 | 3 | Company setup and employees | Not started |
@@ -470,6 +470,10 @@ Each phase lists **Checks here** (run on the development machine) and **Owner ch
 **Checks here:** `npm run check` passes from a clean `npm ci`. All three front ends render right-to-left Persian text. Unit tests cover number formatting and day line positions.
 
 **Owner checks:** open `docs/design/directions.html` in a browser, on the Mac and on a phone, and choose a direction. Docker is not needed.
+
+**Progress:** items 1 to 6 and 9 are done.
+
+**Left:** item 7, record the owner's choice. Item 8, build it in `packages/ui`, with unit tests for number formatting and day line positions, and set the logo in the brand file.
 
 ---
 
