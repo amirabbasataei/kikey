@@ -1,0 +1,6 @@
+{
+  // Covers only the tooling files in the root. Each workspace has its own tsconfig.json.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "files": ["vite.shared.ts", "vitest.config.ts"]
+}

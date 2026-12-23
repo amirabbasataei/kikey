@@ -1,0 +1,9 @@
+dist/
+coverage/
+package-lock.json
+
+# The owner's document. Its formatting is not ours to change.
+PLAN.md
+
+# Generated, with embedded fonts
+docs/design/directions.html
